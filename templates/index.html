@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tennis Video Analysis</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 2rem auto;
+            padding: 2rem;
+            max-width: 1200px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 3rem;
+            text-align: center;
+            background: rgba(102, 126, 234, 0.05);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(118, 75, 162, 0.05);
+        }
+        
+        .upload-area.dragover {
+            border-color: #28a745;
+            background: rgba(40, 167, 69, 0.1);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .progress-container {
+            display: none;
+            margin-top: 2rem;
+        }
+        
+        .progress {
+            height: 10px;
+            border-radius: 5px;
+            background: rgba(102, 126, 234, 0.2);
+        }
+        
+        .progress-bar {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border-radius: 5px;
+        }
+        
+        .results-container {
+            display: none;
+            margin-top: 2rem;
+        }
+        
+        .metric-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid #667eea;
+        }
+        
+        .stroke-type-badge {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        
+        .quality-score {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .comparison-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid #28a745;
+        }
+        
+        .player-name {
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .similarity-score {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #28a745;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 1rem;
+            border-radius: 10px;
+            margin: 1rem 0;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 1rem;
+            border-radius: 10px;
+            margin: 1rem 0;
+            border-left: 4px solid #28a745;
+        }
+
+        .articulation-text {
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            line-height: 1.4;
+        }
+        
+        .articulation-text h6 {
+            color: #495057;
+            margin-bottom: 10px;
+        }
+        
+        .video-container {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .overlay-dot {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid white;
+            transform: translate(-50%, -50%);
+        }
+        
+        .overlay-dot.red {
+            background-color: #dc3545;
+        }
+        
+        .overlay-dot.green {
+            background-color: #28a745;
+        }
+        
+        .overlay-dot.yellow {
+            background-color: #ffc107;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="main-container">
+            <div class="text-center mb-4">
+                <h1 class="display-4 text-primary mb-3">
+                    <i class="fas fa-tennis-ball"></i> Tennis Video Analysis
+                </h1>
+                <p class="lead text-muted">
+                    Upload your tennis video and get AI-powered analysis with professional player comparisons
+                </p>
+                <p class="text-muted mb-3">
+                    <strong>📹 Camera Tip:</strong> For best analysis results, record forehand videos from behind the player, right-handed backhand videos from in front of the player, and left-handed backhand videos from behind the player.tion.
+                </p>
+            </div>
+            
+            <!-- Upload Section -->
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
+                    <h4>Upload Your Tennis Video</h4>
+                    <p class="text-muted">Drag and drop your video file here or click to browse</p>
+                    <p class="text-muted small">Supported formats: MP4, AVI, MOV, MKV, WMV, FLV (Max 100MB)</p>
+                    <p class="text-info small mt-2">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>Pro Tip:</strong> Record forehand videos from behind, right-handed backhand videos from in front, and left-handed backhand videos from behind for optimal analysis.
+                    </p>
+                    <input type="file" id="videoFile" accept="video/*" style="display: none;">
+                    <button class="btn btn-primary mt-3" onclick="document.getElementById('videoFile').click()">
+                        <i class="fas fa-upload"></i> Choose Video File
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Progress Section -->
+            <div class="progress-container" id="progressContainer">
+                <h5><i class="fas fa-cog fa-spin"></i> Analyzing Your Video...</h5>
+                <div class="progress">
+                    <div class="progress-bar" role="progressbar" style="width: 0%" id="progressBar"></div>
+                </div>
+                <p class="text-muted mt-2" id="progressText">Initializing analysis...</p>
+            </div>
+            
+            <!-- Results Section -->
+            <div class="results-container" id="resultsContainer">
+                <h3 class="mb-4"><i class="fas fa-chart-bar"></i> Analysis Results</h3>
+                
+                <!-- Summary Cards -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Total Strokes</h5>
+                            <div class="quality-score" id="totalStrokes">0</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Analysis Quality</h5>
+                            <div class="quality-score" id="analysisQuality">0%</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Pose Detection</h5>
+                            <div class="quality-score" id="poseDetection">0%</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Stroke Type</h5>
+                            <div class="quality-score" id="strokeType">-</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Additional Metrics Row -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Processing Time</h5>
+                            <div class="quality-score" id="processingTime">0s</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Dominant Hand</h5>
+                            <div class="quality-score" id="dominantHand">-</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Dominant Hand Confidence</h5>
+                            <div class="quality-score" id="dominantHandConfidence">-</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card text-center">
+                            <h5>Backhand Type</h5>
+                            <div class="quality-score" id="backhandType">-</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Stroke Distribution -->
+                <div class="metric-card">
+                    <h5><i class="fas fa-pie-chart"></i> Stroke Distribution</h5>
+                    <div id="strokeDistribution"></div>
+                </div>
+                
+                <!-- Professional Comparisons -->
+                <div class="metric-card">
+                    <h5><i class="fas fa-users"></i> Professional Player Comparisons</h5>
+                    <div id="professionalComparisons"></div>
+                </div>
+                
+                <!-- Forehand Reference Comparisons -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">Professional Reference Comparisons</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="forehandComparisons">
+                            <p class="text-muted">Upload a video to see comparisons with professional reference videos.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Comparison Section -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">Visual Comparison & Analysis</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="visualComparison">
+                            <p class="text-muted">Generate visual overlays and side-by-side comparisons with professional videos.</p>
+                            
+                            <!-- Control Buttons -->
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <button id="generateOverlayBtn" class="btn btn-primary btn-block">
+                                        <i class="fas fa-eye"></i> Generate Overlay Video
+                                    </button>
+                                </div>
+                                <div class="col-md-6">
+                                    <button id="generateComparisonBtn" class="btn btn-success btn-block">
+                                        <i class="fas fa-balance-scale"></i> Generate Side-by-Side Comparison
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Video Display Area -->
+                            <div id="videoDisplayArea" style="display: none;">
+                                <div class="row">
+                                    <!-- User Video with Overlays -->
+                                    <div class="col-md-6">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                <h6 class="mb-0">Your <span id="userStrokeType">Stroke</span> (with Analysis)</h6>
+                                            </div>
+                                            <div class="card-body">
+                                                <!-- Professional Player Caption -->
+                                                <div class="text-center mb-3">
+                                                    <h4 class="font-weight-bold text-primary" id="userCaption">
+                                                        Your Technique
+                                                    </h4>
+                                                </div>
+                                                
+                                                <video id="userOverlayVideo" controls class="w-100" data-sync="true">
+                                                    <source src="" type="video/mp4">
+                                                    Your browser does not support the video tag.
+                                                </video>
+                                                <div class="mt-3">
+                                                    <h6>Frame-by-Frame Analysis:</h6>
+                                                    <div id="userArticulation" class="articulation-text">
+                                                        <p class="text-muted">Select a frame to see detailed analysis.</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Professional Reference Video -->
+                                    <div class="col-md-6">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                <h6 class="mb-0">Professional Reference</h6>
+                                            </div>
+                                            <div class="card-body">
+                                                <!-- Professional Player Caption -->
+                                                <div class="text-center mb-3">
+                                                    <h4 class="font-weight-bold text-primary" id="professionalCaption">
+                                                        Professional Technique
+                                                    </h4>
+                                                </div>
+                                                
+                                                <video id="referenceVideo" controls class="w-100" data-sync="true">
+                                                    <source src="" type="video/mp4">
+                                                    Your browser does not support the video tag.
+                                                </video>
+                                                <div class="mt-3">
+                                                    <h6>Professional Technique Analysis:</h6>
+                                                    <div id="referenceArticulation" class="articulation-text">
+                                                        <p class="text-muted">Professional reference analysis will appear here.</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Side-by-Side Comparison Video -->
+                                <div class="row mt-4" id="sideBySideSection" style="display: none;">
+                                    <div class="col-12">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                <h6 class="mb-0">Side-by-Side Comparison (Synchronized)</h6>
+                                                <small class="text-muted">Both videos play at the same speed for accurate comparison</small>
+                                            </div>
+                                            <div class="card-body">
+                                                <video id="comparisonVideo" controls class="w-100">
+                                                    <source src="" type="video/mp4">
+                                                    Your browser does not support the video tag.
+                                                </video>
+                                                <div class="mt-3">
+                                                    <h6>Comparison Analysis:</h6>
+                                                    <div id="comparisonAnalysis" class="articulation-text">
+                                                        <p class="text-muted">Detailed comparison analysis will appear here.</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+
+            </div>
+            
+            <!-- Messages -->
+            <div id="messageContainer"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentAnalysisId = null;
+        let statusCheckInterval = null;
+        
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const videoFile = document.getElementById('videoFile');
+        const progressContainer = document.getElementById('progressContainer');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const messageContainer = document.getElementById('messageContainer');
+        
+        // Drag and drop functionality
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+        
+        videoFile.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+        
+        function handleFileUpload(file) {
+            // Validate file type
+            const allowedTypes = ['video/mp4', 'video/avi', 'video/mov', 'video/mkv', 'video/wmv', 'video/flv'];
+            if (!allowedTypes.includes(file.type)) {
+                showMessage('Please upload a valid video file.', 'error');
+                return;
+            }
+            
+            // Validate file size (100MB)
+            if (file.size > 100 * 1024 * 1024) {
+                showMessage('File size must be less than 100MB.', 'error');
+                return;
+            }
+            
+            uploadVideo(file);
+        }
+        
+        function uploadVideo(file) {
+            console.log('uploadVideo called with file:', file.name, file.size, file.type);
+            const formData = new FormData();
+            formData.append('video', file);
+            
+            // Show progress
+            showProgress();
+            showMessage('Uploading video...', 'info');
+            
+            console.log('Making fetch request to /upload');
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                console.log('Response received:', response.status, response.statusText);
+                return response.json();
+            })
+            .then(data => {
+                console.log('Response data:', data);
+                if (data.error) {
+                    showMessage(data.error, 'error');
+                    hideProgress();
+                } else {
+                    showMessage('Video uploaded successfully! Starting analysis...', 'success');
+                    currentAnalysisId = data.analysis_id;
+                    startStatusCheck();
+                }
+            })
+            .catch(error => {
+                console.error('Upload error:', error);
+                showMessage('Upload failed: ' + error.message, 'error');
+                hideProgress();
+            });
+        }
+        
+        function startStatusCheck() {
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+            }
+            
+            statusCheckInterval = setInterval(() => {
+                checkAnalysisStatus();
+            }, 2000);
+        }
+        
+        function checkAnalysisStatus() {
+            if (!currentAnalysisId) return;
+            
+            fetch(`/status/${currentAnalysisId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showMessage(data.error, 'error');
+                    stopStatusCheck();
+                    return;
+                }
+                
+                updateProgress(data.status);
+                
+                if (data.status === 'completed') {
+                    stopStatusCheck();
+                    showResults(data);
+                } else if (data.status === 'failed') {
+                    stopStatusCheck();
+                    showMessage('Analysis failed. Please try again.', 'error');
+                }
+            })
+            .catch(error => {
+                showMessage('Error checking status: ' + error.message, 'error');
+                stopStatusCheck();
+            });
+        }
+        
+        function updateProgress(status) {
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+            
+            let progress = 0;
+            let text = '';
+            
+            switch (status) {
+                case 'pending':
+                    progress = 10;
+                    text = 'Queuing analysis...';
+                    break;
+                case 'processing':
+                    progress = 50;
+                    text = 'Analyzing video frames...';
+                    break;
+                case 'completed':
+                    progress = 100;
+                    text = 'Analysis completed!';
+                    break;
+                default:
+                    progress = 0;
+                    text = 'Initializing...';
+            }
+            
+            progressBar.style.width = progress + '%';
+            progressText.textContent = text;
+        }
+        
+        function stopStatusCheck() {
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+                statusCheckInterval = null;
+            }
+        }
+        
+        function showProgress() {
+            progressContainer.style.display = 'block';
+            resultsContainer.style.display = 'none';
+        }
+        
+        function hideProgress() {
+            progressContainer.style.display = 'none';
+        }
+        
+        function showResults(statusData) {
+            console.log('Showing results:', statusData);
+            console.log('Backhand type from statusData:', statusData.backhand_type);
+            console.log('Stroke type from statusData:', statusData.stroke_type);
+            console.log('Dominant hand from statusData:', statusData.dominant_hand);
+            
+            // Store the current analysis ID globally
+            if (statusData.id) {
+                window.currentAnalysisId = statusData.id;
+            }
+            
+            // Show results container
+            resultsContainer.style.display = 'block';
+            
+            // Update summary metrics
+            document.getElementById('totalStrokes').textContent = statusData.total_strokes_detected || 0;
+            document.getElementById('analysisQuality').textContent = Math.round((statusData.analysis_quality || 0) * 100) + '%';
+            document.getElementById('poseDetection').textContent = Math.round((statusData.pose_detection_rate || 0) * 100) + '%';
+            
+            // Update stroke type
+            const strokeType = statusData.stroke_type || 'unknown';
+            document.getElementById('strokeType').textContent = strokeType.charAt(0).toUpperCase() + strokeType.slice(1);
+            
+            // Update dominant hand metrics
+            document.getElementById('dominantHand').textContent = statusData.dominant_hand || '-';
+            document.getElementById('dominantHandConfidence').textContent = Math.round((statusData.dominant_hand_confidence || 0) * 100) + '%';
+            // Set backhand type based on stroke type
+            if (statusData.stroke_type === 'backhand') {
+                // For backhands, determine if one-handed or two-handed
+                const backhandType = statusData.backhand_type || 'unknown';
+                console.log('Backhand type data:', backhandType);
+                if (backhandType === 'one_handed') {
+                    document.getElementById('backhandType').textContent = 'One-Handed';
+                } else if (backhandType === 'two_handed') {
+                    document.getElementById('backhandType').textContent = 'Two-Handed';
+                } else {
+                    document.getElementById('backhandType').textContent = 'Unknown';
+                }
+            } else {
+                // For forehands, show N/A
+                document.getElementById('backhandType').textContent = 'N/A';
+            }
+            
+            // Update processing time
+            document.getElementById('processingTime').textContent = statusData.processing_time || '0s';
+            
+            // Display forehand or backhand comparisons based on stroke type
+            if (strokeType === 'forehand' && statusData.forehand_comparisons) {
+                displayForehandComparisons(statusData.forehand_comparisons);
+                // Show side-by-side section if comparisons are available
+                const sideBySideSection = document.getElementById('sideBySideSection');
+                sideBySideSection.style.display = 'block';
+                // Check for existing comparison video
+                checkForExistingComparisonVideo(statusData.id, statusData.existing_comparison_videos);
+            } else if (strokeType === 'backhand' && statusData.backhand_comparisons) {
+                displayBackhandComparisons(statusData.backhand_comparisons);
+                // Show side-by-side section if comparisons are available
+                const sideBySideSection = document.getElementById('sideBySideSection');
+                sideBySideSection.style.display = 'block';
+                // Check for existing comparison video
+                checkForExistingComparisonVideo(statusData.id, statusData.existing_comparison_videos);
+            } else {
+                // Display appropriate message based on stroke type
+                const container = document.getElementById('forehandComparisons');
+                if (strokeType === 'backhand') {
+                    container.innerHTML = '<p class="text-muted">Backhand analysis completed. Backhand comparisons will be available soon.</p>';
+                } else {
+                    container.innerHTML = '<p class="text-muted">Upload a video to see comparisons with professional reference videos.</p>';
+                }
+                // Hide side-by-side section if no comparisons
+                const sideBySideSection = document.getElementById('sideBySideSection');
+                sideBySideSection.style.display = 'none';
+            }
+            
+
+        }
+        
+        function displayForehandComparisons(forehandComparisons) {
+            const container = document.getElementById('forehandComparisons');
+            
+            if (!forehandComparisons || forehandComparisons.length === 0) {
+                container.innerHTML = '<p class="text-muted">No forehand comparisons available.</p>';
+                return;
+            }
+            
+            let html = '<div class="row">';
+            
+            forehandComparisons.forEach((comparison, index) => {
+                const similarityPercent = Math.round(comparison.similarity_score * 100);
+                const similarityColor = similarityPercent >= 80 ? 'success' : 
+                                      similarityPercent >= 60 ? 'warning' : 'danger';
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Forehand Reference: ${comparison.reference_video}</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <strong>Similarity:</strong>
+                                        <span class="badge badge-${similarityColor}">${similarityPercent}%</span>
+                                    </div>
+                                    <div class="col-6">
+                                        <strong>Date:</strong><br>
+                                        <small>${comparison.reference_timestamp}</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Key Differences:</strong>
+                                    <ul class="mt-2">
+                                        ${comparison.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Metric Similarities:</strong>
+                                    <div class="row">
+                                        ${Object.entries(comparison.metric_similarities).map(([metric, score]) => {
+                                            const scorePercent = Math.round(score * 100);
+                                            const metricColor = scorePercent >= 80 ? 'success' : 
+                                                               scorePercent >= 60 ? 'warning' : 'danger';
+                                            return `
+                                                <div class="col-6 mb-2">
+                                                    <small>${metric.replace('_', ' ').toUpperCase()}</small><br>
+                                                    <span class="badge badge-${metricColor}">${scorePercent}%</span>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+            
+            // Enable visual comparison buttons
+            document.getElementById('generateOverlayBtn').disabled = false;
+            document.getElementById('generateComparisonBtn').disabled = false;
+        }
+        
+        function displayBackhandComparisons(backhandComparisons) {
+            const container = document.getElementById('forehandComparisons');
+            
+            if (!backhandComparisons || backhandComparisons.length === 0) {
+                container.innerHTML = '<p class="text-muted">No backhand comparisons available.</p>';
+                return;
+            }
+            
+            let html = '<div class="row">';
+            
+            backhandComparisons.forEach((comparison, index) => {
+                const similarityPercent = Math.round(comparison.similarity_score * 100);
+                const similarityColor = similarityPercent >= 80 ? 'success' : 
+                                      similarityPercent >= 60 ? 'warning' : 'danger';
+                
+                // Determine backhand type and player from filename
+                const referenceFilename = comparison.reference_video;
+                let backhandType = "Backhand";
+                let playerName = "Professional";
+                
+                if (referenceFilename.toLowerCase().includes('left') && referenceFilename.toLowerCase().includes('one')) {
+                    backhandType = "One-Handed Backhand";
+                    playerName = "Denis Shapovalov";
+                } else if (referenceFilename.toLowerCase().includes('left') && referenceFilename.toLowerCase().includes('two')) {
+                    backhandType = "Two-Handed Backhand";
+                    playerName = "Rafael Nadal";
+                } else if (referenceFilename.toLowerCase().includes('right') && referenceFilename.toLowerCase().includes('one')) {
+                    backhandType = "One-Handed Backhand";
+                    playerName = "Dominic Thiem";
+                } else if (referenceFilename.toLowerCase().includes('right') && referenceFilename.toLowerCase().includes('two')) {
+                    backhandType = "Two-Handed Backhand";
+                    playerName = "Carlos Alcaraz";
+                }
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">${backhandType}: ${playerName}</h6>
+                                <small class="text-muted">Reference: ${comparison.reference_video}</small>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <strong>Similarity:</strong>
+                                        <span class="badge badge-${similarityColor}">${similarityPercent}%</span>
+                                    </div>
+                                    <div class="col-6">
+                                        <strong>Date:</strong><br>
+                                        <small>${comparison.reference_timestamp}</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Key Differences:</strong>
+                                    <ul class="mt-2">
+                                        ${comparison.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Metric Similarities:</strong>
+                                    <div class="row">
+                                        ${Object.entries(comparison.metric_similarities).map(([metric, score]) => {
+                                            const scorePercent = Math.round(score * 100);
+                                            const metricColor = scorePercent >= 80 ? 'success' : 
+                                                               scorePercent >= 60 ? 'warning' : 'danger';
+                                            return `
+                                                <div class="col-6 mb-2">
+                                                    <small>${metric.replace('_', ' ').toUpperCase()}</small><br>
+                                                    <span class="badge badge-${metricColor}">${scorePercent}%</span>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+            
+            // Visual comparison buttons are already enabled
+        }
+        
+        function loadDetailedResults() {
+            fetch(`/results/${currentAnalysisId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showMessage(data.error, 'error');
+                    return;
+                }
+                
+                displayStrokeDistribution(data.analysis_summary.stroke_distribution);
+                displayProfessionalComparisons(data.stroke_analyses);
+                displayForehandComparisons(data.forehand_comparisons);
+                displayDetailedAnalysis(data);
+            })
+            .catch(error => {
+                showMessage('Error loading detailed results: ' + error.message, 'error');
+            });
+        }
+        
+        function displayStrokeDistribution(distribution) {
+            const container = document.getElementById('strokeDistribution');
+            
+            if (!distribution || Object.keys(distribution).length === 0) {
+                container.innerHTML = '<p class="text-muted">No strokes detected</p>';
+                return;
+            }
+            
+            let html = '<div class="row">';
+            for (const [strokeType, count] of Object.entries(distribution)) {
+                html += `
+                    <div class="col-md-3 mb-2">
+                        <span class="stroke-type-badge">
+                            ${strokeType.charAt(0).toUpperCase() + strokeType.slice(1)}: ${count}
+                        </span>
+                    </div>
+                `;
+            }
+            html += '</div>';
+            
+            container.innerHTML = html;
+        }
+        
+        function displayProfessionalComparisons(strokeAnalyses) {
+            const container = document.getElementById('professionalComparisons');
+            
+            if (!strokeAnalyses || strokeAnalyses.length === 0) {
+                container.innerHTML = '<p class="text-muted">No strokes available for comparison</p>';
+                return;
+            }
+            
+            // For demo, show comparison for first stroke
+            const firstStroke = strokeAnalyses[0];
+            if (firstStroke && firstStroke.segment_info) {
+                fetch(`/compare/1`) // Assuming stroke ID 1 for demo
+                .then(response => response.json())
+                .then(data => {
+                    let html = '<div class="row">';
+                    data.comparisons.forEach(comp => {
+                        html += `
+                            <div class="col-md-6 mb-3">
+                                <div class="comparison-card">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="player-name">${comp.player}</span>
+                                        <span class="similarity-score">${Math.round(comp.similarity_score * 100)}%</span>
+                                    </div>
+                                    <div class="mt-2">
+                                        <small class="text-muted">Recommendations:</small>
+                                        <ul class="mt-1">
+                                            ${comp.comparison_data.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    container.innerHTML = html;
+                })
+                .catch(error => {
+                    container.innerHTML = '<p class="text-muted">Error loading comparisons</p>';
+                });
+            } else {
+                container.innerHTML = '<p class="text-muted">No stroke data available</p>';
+            }
+        }
+        
+        function displayForehandComparisons(forehandComparisons) {
+            const container = document.getElementById('forehandComparisons');
+            
+            if (!forehandComparisons || forehandComparisons.length === 0) {
+                container.innerHTML = '<p class="text-muted">No forehand comparisons available.</p>';
+                return;
+            }
+            
+            let html = '<div class="row">';
+            
+            forehandComparisons.forEach((comparison, index) => {
+                const similarityPercent = Math.round(comparison.similarity_score * 100);
+                const similarityColor = similarityPercent >= 80 ? 'success' : 
+                                      similarityPercent >= 60 ? 'warning' : 'danger';
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Forehand Reference: ${comparison.reference_video}</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <strong>Similarity:</strong>
+                                        <span class="badge badge-${similarityColor}">${similarityPercent}%</span>
+                                    </div>
+                                    <div class="col-6">
+                                        <strong>Date:</strong><br>
+                                        <small>${comparison.reference_timestamp}</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Key Differences:</strong>
+                                    <ul class="mt-2">
+                                        ${comparison.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Metric Similarities:</strong>
+                                    <div class="row">
+                                        ${Object.entries(comparison.metric_similarities).map(([metric, score]) => {
+                                            const scorePercent = Math.round(score * 100);
+                                            const metricColor = scorePercent >= 80 ? 'success' : 
+                                                               scorePercent >= 60 ? 'warning' : 'danger';
+                                            return `
+                                                <div class="col-6 mb-2">
+                                                    <small>${metric.replace('_', ' ').toUpperCase()}</small><br>
+                                                    <span class="badge badge-${metricColor}">${scorePercent}%</span>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+            
+            // Enable visual comparison buttons
+            document.getElementById('generateOverlayBtn').disabled = false;
+            document.getElementById('generateComparisonBtn').disabled = false;
+        }
+        
+        function displayBackhandComparisons(backhandComparisons) {
+            const container = document.getElementById('forehandComparisons');
+            
+            if (!backhandComparisons || backhandComparisons.length === 0) {
+                container.innerHTML = '<p class="text-muted">No backhand comparisons available.</p>';
+                return;
+            }
+            
+            let html = '<div class="row">';
+            
+            backhandComparisons.forEach((comparison, index) => {
+                const similarityPercent = Math.round(comparison.similarity_score * 100);
+                const similarityColor = similarityPercent >= 80 ? 'success' : 
+                                      similarityPercent >= 60 ? 'warning' : 'danger';
+                
+                // Determine backhand type and player from filename
+                const referenceFilename = comparison.reference_video;
+                let backhandType = "Backhand";
+                let playerName = "Professional";
+                
+                if (referenceFilename.toLowerCase().includes('left') && referenceFilename.toLowerCase().includes('one')) {
+                    backhandType = "One-Handed Backhand";
+                    playerName = "Denis Shapovalov";
+                } else if (referenceFilename.toLowerCase().includes('left') && referenceFilename.toLowerCase().includes('two')) {
+                    backhandType = "Two-Handed Backhand";
+                    playerName = "Rafael Nadal";
+                } else if (referenceFilename.toLowerCase().includes('right') && referenceFilename.toLowerCase().includes('one')) {
+                    backhandType = "One-Handed Backhand";
+                    playerName = "Dominic Thiem";
+                } else if (referenceFilename.toLowerCase().includes('right') && referenceFilename.toLowerCase().includes('two')) {
+                    backhandType = "Two-Handed Backhand";
+                    playerName = "Carlos Alcaraz";
+                }
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">${backhandType}: ${playerName}</h6>
+                                <small class="text-muted">Reference: ${comparison.reference_video}</small>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <strong>Similarity:</strong>
+                                        <span class="badge badge-${similarityColor}">${similarityPercent}%</span>
+                                    </div>
+                                    <div class="col-6">
+                                        <strong>Date:</strong><br>
+                                        <small>${comparison.reference_timestamp}</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Key Differences:</strong>
+                                    <ul class="mt-2">
+                                        ${comparison.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <strong>Metric Similarities:</strong>
+                                    <div class="row">
+                                        ${Object.entries(comparison.metric_similarities).map(([metric, score]) => {
+                                            const scorePercent = Math.round(score * 100);
+                                            const metricColor = scorePercent >= 80 ? 'success' : 
+                                                               scorePercent >= 60 ? 'warning' : 'danger';
+                                            return `
+                                                <div class="col-6 mb-2">
+                                                    <small>${metric.replace('_', ' ').toUpperCase()}</small><br>
+                                                    <span class="badge badge-${metricColor}">${scorePercent}%</span>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+            
+            // Enable visual comparison buttons
+            document.getElementById('generateOverlayBtn').disabled = false;
+            document.getElementById('generateComparisonBtn').disabled = false;
+        }
+
+        // Visual Comparison Functions
+        document.getElementById('generateOverlayBtn').addEventListener('click', function() {
+            console.log('Generate Overlay button clicked!');
+            const analysisId = getCurrentAnalysisId();
+            console.log('Analysis ID:', analysisId);
+            if (!analysisId) {
+                alert('Please complete an analysis first.');
+                return;
+            }
+            
+            this.disabled = true;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+            
+            fetch(`/generate-overlay/${analysisId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Display the overlay video
+                    const userVideo = document.getElementById('userOverlayVideo');
+                    console.log('Setting video source to:', data.overlay_url);
+                    userVideo.src = data.overlay_url;
+                    userVideo.load();
+                    
+                    // Show video display area
+                    const videoArea = document.getElementById('videoDisplayArea');
+                    videoArea.style.display = 'block';
+                    console.log('Video display area shown');
+                    
+                    // Load frame articulation for the first frame
+                    loadFrameArticulation(analysisId, 0, 'user');
+                    
+                    // Show success message
+                    showNotification('Overlay video generated successfully!', 'success');
+                    
+                    // Debug: check if video loaded
+                    userVideo.addEventListener('loadeddata', () => {
+                        console.log('Video loaded successfully, duration:', userVideo.duration);
+                    });
+                    
+                    userVideo.addEventListener('error', (e) => {
+                        console.error('Video error:', e);
+                        console.error('Video error details:', userVideo.error);
+                    });
+                } else {
+                    showNotification('Error: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showNotification('Error generating overlay video. Please try again.', 'error');
+            })
+            .finally(() => {
+                this.disabled = false;
+                this.innerHTML = '<i class="fas fa-eye"></i> Generate Overlay Video';
+            });
+        });
+
+        document.getElementById('generateComparisonBtn').addEventListener('click', function() {
+            console.log('Generate Comparison button clicked!');
+            const analysisId = getCurrentAnalysisId();
+            console.log('Analysis ID:', analysisId);
+            if (!analysisId) {
+                alert('Please complete an analysis first.');
+                return;
+            }
+            
+            this.disabled = true;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+            
+            fetch(`/generate-comparison/${analysisId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Comparison response:', data);
+                if (data.success) {
+                    // Display the comparison video
+                    const comparisonVideo = document.getElementById('comparisonVideo');
+                    console.log('Setting comparison video source to:', data.comparison_url);
+                    comparisonVideo.src = data.comparison_url;
+                    comparisonVideo.load();
+                    
+                    // Show side-by-side section
+                    const sideBySideSection = document.getElementById('sideBySideSection');
+                    sideBySideSection.style.display = 'block';
+                    console.log('Side-by-side section shown');
+                    
+                    // Load reference video
+                    loadReferenceVideo(analysisId);
+                    
+                    // Show success message
+                    showNotification('Comparison video generated successfully!', 'success');
+                    
+                    // Debug: check if video loaded
+                    comparisonVideo.addEventListener('loadeddata', () => {
+                        console.log('Comparison video loaded successfully, duration:', comparisonVideo.duration);
+                    });
+                    
+                    comparisonVideo.addEventListener('error', (e) => {
+                        console.error('Comparison video error:', e);
+                        console.error('Comparison video error details:', comparisonVideo.error);
+                    });
+                } else {
+                    showNotification('Error: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showNotification('Error generating comparison video. Please try again.', 'error');
+            })
+            .finally(() => {
+                this.disabled = false;
+                this.innerHTML = '<i class="fas fa-balance-scale"></i> Generate Side-by-Side Comparison';
+            });
+        });
+
+        function loadFrameArticulation(analysisId, frameIdx, type) {
+            fetch(`/frame-articulation/${analysisId}/${frameIdx}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const container = type === 'user' ? 
+                        document.getElementById('userArticulation') : 
+                        document.getElementById('referenceArticulation');
+                    
+                    container.innerHTML = data.articulation_text;
+                }
+            })
+            .catch(error => {
+                console.error('Error loading frame articulation:', error);
+            });
+        }
+
+        function loadReferenceVideo(analysisId) {
+            // Load the actual reference video that was used for comparison
+            const referenceVideo = document.getElementById('referenceVideo');
+            
+            // Get the reference video path from the current analysis
+            fetch(`/status/${analysisId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'completed' && data.results) {
+                    const results = data.results;
+                    const forehandComparisons = results.forehand_comparisons || [];
+                    
+                    if (forehandComparisons.length > 0) {
+                        const referenceVideoName = forehandComparisons[0].reference_video;
+                        referenceVideo.src = `/reference_videos/${referenceVideoName}`;
+                        referenceVideo.load();
+                        console.log('Loaded reference video:', referenceVideoName);
+                    } else {
+                        // Fallback to a default reference video
+                        referenceVideo.src = '/reference_videos/20250813-1947-24.7726942.mp4';
+                        referenceVideo.load();
+                        console.log('Loaded fallback reference video');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error loading reference video:', error);
+                // Fallback to a default reference video
+                referenceVideo.src = '/reference_videos/20250813-1947-24.7726942.mp4';
+                referenceVideo.load();
+            });
+            
+            // Update professional caption based on reference video
+            updateProfessionalCaption(analysisId);
+            
+            // Load reference articulation for the first frame
+            loadFrameArticulation(analysisId, 0, 'reference');
+        }
+        
+        function checkForExistingComparisonVideo(analysisId, existingComparisonVideos) {
+            // Check if there's an existing comparison video for this analysis
+            const comparisonVideo = document.getElementById('comparisonVideo');
+            const sideBySideSection = document.getElementById('sideBySideSection');
+            
+            if (existingComparisonVideos && existingComparisonVideos.length > 0) {
+                // Use the first available comparison video
+                const firstComparison = existingComparisonVideos[0];
+                console.log('Found existing comparison video:', firstComparison.filename);
+                
+                // Set the comparison video source
+                comparisonVideo.src = firstComparison.url;
+                comparisonVideo.load();
+                
+                // Show the side-by-side section
+                sideBySideSection.style.display = 'block';
+                
+                // Load reference video for the side-by-side display
+                loadReferenceVideo(analysisId);
+                
+                console.log('Existing comparison video loaded successfully');
+            } else {
+                console.log('No existing comparison video found');
+                // Hide the side-by-side section if no video
+                sideBySideSection.style.display = 'none';
+            }
+        }
+
+        function updateProfessionalCaption(analysisId) {
+            // Get the analysis results to determine which reference video is being used
+            fetch(`/status/${analysisId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'completed' && data.results) {
+                    const results = data.results;
+                    const forehandComparisons = results.forehand_comparisons || [];
+                    const backhandComparisons = results.backhand_comparisons || [];
+                    const strokeType = results.stroke_type || 'unknown';
+                    
+                    // Update stroke type labels
+                    updateStrokeTypeLabels(strokeType);
+                    
+                    if (strokeType === 'forehand' && forehandComparisons.length > 0) {
+                        // Get the best matching reference video
+                        const bestComparison = forehandComparisons[0];
+                        const referenceFilename = bestComparison.reference_video;
+                        
+                        // Determine dominant hand from filename and update caption
+                        let playerName = "Professional Forehand";
+                        if (referenceFilename.toLowerCase().includes('left')) {
+                            playerName = "Ben Shelton's Forehand";
+                        } else if (referenceFilename.toLowerCase().includes('right')) {
+                            playerName = "Carlos Alcaraz' Forehand";
+                        }
+                        
+                        // Update the caption
+                        const captionElement = document.getElementById('professionalCaption');
+                        if (captionElement) {
+                            captionElement.textContent = playerName;
+                        }
+                    } else if (strokeType === 'backhand' && backhandComparisons.length > 0) {
+                        // Get the best matching reference video
+                        const bestComparison = backhandComparisons[0];
+                        const referenceFilename = bestComparison.reference_video;
+                        
+                        // Determine backhand type and dominant hand from filename
+                        let playerName = "Professional Backhand";
+                        
+                        // Check for specific backhand players based on filename patterns
+                        if (referenceFilename.toLowerCase().includes('left') && referenceFilename.toLowerCase().includes('one')) {
+                            playerName = "Denis Shapovalov's Backhand";
+                        } else if (referenceFilename.toLowerCase().includes('left') && referenceFilename.toLowerCase().includes('two')) {
+                            playerName = "Rafael Nadal's Backhand";
+                        } else if (referenceFilename.toLowerCase().includes('right') && referenceFilename.toLowerCase().includes('one')) {
+                            playerName = "Dominic Thiem's Backhand";
+                        } else if (referenceFilename.toLowerCase().includes('right') && referenceFilename.toLowerCase().includes('two')) {
+                            playerName = "Carlos Alcaraz' Backhand";
+                        }
+                        
+                        // Update the caption
+                        const captionElement = document.getElementById('professionalCaption');
+                        if (captionElement) {
+                            captionElement.textContent = playerName;
+                        }
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error updating professional caption:', error);
+            });
+        }
+        
+        function updateStrokeTypeLabels(strokeType) {
+            // Update the stroke type in the user video header
+            const userStrokeTypeElement = document.getElementById('userStrokeType');
+            if (userStrokeTypeElement) {
+                userStrokeTypeElement.textContent = strokeType.charAt(0).toUpperCase() + strokeType.slice(1);
+            }
+            
+            // Update the user caption
+            const userCaptionElement = document.getElementById('userCaption');
+            if (userCaptionElement) {
+                if (strokeType === 'forehand') {
+                    userCaptionElement.textContent = "Your Forehand Technique";
+                } else if (strokeType === 'backhand') {
+                    userCaptionElement.textContent = "Your Backhand Technique";
+                } else {
+                    userCaptionElement.textContent = "Your Tennis Technique";
+                }
+            }
+        }
+
+        function getCurrentAnalysisId() {
+            // Get the current analysis ID from the page
+            // This is a simplified approach - you might want to store this in a variable
+            const analysisIdElement = document.querySelector('[data-analysis-id]');
+            if (analysisIdElement) {
+                return analysisIdElement.dataset.analysisId;
+            }
+            
+            // Fallback: try to get from URL or stored variable
+            const urlParams = new URLSearchParams(window.location.search);
+            const analysisId = urlParams.get('analysis_id');
+            if (analysisId) {
+                return analysisId;
+            }
+            
+            // If still no ID, try to get from the most recent analysis
+            return window.currentAnalysisId || null;
+        }
+
+        function showNotification(message, type = 'info') {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show position-fixed`;
+            notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            notification.innerHTML = `
+                ${message}
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            `;
+            
+            // Add to page
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+            
+            // Handle close button
+            notification.querySelector('.close').addEventListener('click', () => {
+                notification.remove();
+            });
+        }
+        
+
+        
+        function showMessage(message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = type === 'error' ? 'error-message' : 
+                                 type === 'success' ? 'success-message' : 'alert alert-info';
+            messageDiv.innerHTML = message;
+            
+            messageContainer.innerHTML = '';
+            messageContainer.appendChild(messageDiv);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (messageDiv.parentNode) {
+                    messageDiv.remove();
+                }
+            }, 5000);
+        }
+
+        // Video synchronization for side-by-side comparison
+        function setupVideoSynchronization() {
+            const userVideo = document.getElementById('userOverlayVideo');
+            const referenceVideo = document.getElementById('referenceVideo');
+            
+            if (!userVideo || !referenceVideo) return;
+            
+            // Synchronize play/pause
+            userVideo.addEventListener('play', () => {
+                if (referenceVideo.paused) {
+                    referenceVideo.play();
+                }
+            });
+            
+            userVideo.addEventListener('pause', () => {
+                if (!referenceVideo.paused) {
+                    referenceVideo.pause();
+                }
+            });
+            
+            referenceVideo.addEventListener('play', () => {
+                if (userVideo.paused) {
+                    userVideo.play();
+                }
+            });
+            
+            referenceVideo.addEventListener('pause', () => {
+                if (!userVideo.paused) {
+                    userVideo.pause();
+                }
+            });
+            
+            // Synchronize seeking (approximate)
+            userVideo.addEventListener('seeked', () => {
+                const userTime = userVideo.currentTime;
+                const userDuration = userVideo.duration;
+                const refDuration = referenceVideo.duration;
+                
+                if (refDuration > 0) {
+                    // Calculate proportional time in reference video
+                    const refTime = (userTime / userDuration) * refDuration;
+                    referenceVideo.currentTime = refTime;
+                }
+            });
+            
+            referenceVideo.addEventListener('seeked', () => {
+                const refTime = referenceVideo.currentTime;
+                const refDuration = referenceVideo.duration;
+                const userDuration = userVideo.duration;
+                
+                if (userDuration > 0) {
+                    // Calculate proportional time in user video
+                    const userTime = (refTime / refDuration) * userDuration;
+                    userVideo.currentTime = userTime;
+                }
+            });
+            
+            // Synchronize playback rate
+            userVideo.addEventListener('ratechange', () => {
+                referenceVideo.playbackRate = userVideo.playbackRate;
+            });
+            
+            referenceVideo.addEventListener('ratechange', () => {
+                userVideo.playbackRate = referenceVideo.playbackRate;
+            });
+        }
+
+        // Initialize video synchronization when videos are loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            setupVideoSynchronization();
+        });
+    </script>
+</body>
+</html> 
